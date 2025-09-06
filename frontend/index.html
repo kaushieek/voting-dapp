@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-Powered Voting dApp</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            text-align: center;
+            color: #4a5568;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        
+        .wallet-section {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f7fafc;
+            border-radius: 10px;
+            border: 2px solid #e2e8f0;
+        }
+        
+        .btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            margin: 5px;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        
+        .btn:disabled {
+            background: #a0aec0;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .candidates-section {
+            margin: 30px 0;
+        }
+        
+        .candidate-card {
+            background: #f8f9fa;
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 15px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s ease;
+        }
+        
+        .candidate-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            border-color: #667eea;
+        }
+        
+        .candidate-info {
+            flex-grow: 1;
+        }
+        
+        .candidate-name {
+            font-size: 1.3em;
+            font-weight: bold;
+            color: #2d3748;
+        }
+        
+        .vote-count {
+            font-size: 1.1em;
+            color: #4a5568;
+            margin-top: 5px;
+        }
+        
+        .status {
+            padding: 10px;
+            border-radius: 8px;
+            margin: 10px 0;
+            text-align: center;
+            font-weight: bold;
+        }
+        
+        .status.success {
+            background: #c6f6d5;
+            color: #22543d;
+            border: 2px solid #9ae6b4;
+        }
+        
+        .status.error {
+            background: #fed7d7;
+            color: #742a2a;
+            border: 2px solid #fc8181;
+        }
+        
+        .status.info {
+            background: #bee3f8;
+            color: #2a4365;
+            border: 2px solid #63b3ed;
+        }
+        
+        .ai-audit-section {
+            margin-top: 40px;
+            padding: 20px;
+            background: #edf2f7;
+            border-radius: 10px;
+            border: 2px solid #cbd5e0;
+        }
+        
+        .audit-result {
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 8px;
+            background: white;
+            border: 2px solid #e2e8f0;
+        }
+        
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🗳️ AI-Powered Voting dApp</h1>
+        
+        <!-- Wallet Connection Section -->
+        <div class="wallet-section">
+            <div id="wallet-status">
+                <button id="connect-wallet" class="btn">Connect MetaMask</button>
+            </div>
+            <div id="account-info" class="hidden">
+                <p><strong>Connected Account:</strong> <span id="account-address"></span></p>
+                <p><strong>Network:</strong> <span id="network-info"></span></p>
+            </div>
+        </div>
+        
+        <!-- Status Messages -->
+        <div id="status-message" class="hidden"></div>
+        
+        <!-- Voting Section -->
+        <div id="voting-section" class="hidden">
+            <div class="candidates-section">
+                <h2>📊 Current Candidates & Results</h2>
+                <div id="candidates-list">
+                    <!-- Candidates will be loaded here -->
+                </div>
+            </div>
+            
+            <!-- AI Audit Section -->
+            <div class="ai-audit-section">
+                <h3>🤖 AI Fraud Detection</h3>
+                <p>Run an AI analysis to detect voting anomalies and ensure election integrity.</p>
+                <button id="run-audit" class="btn">🔍 Run AI Audit</button>
+                <div id="audit-result" class="audit-result hidden">
+                    <!-- Audit results will appear here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Include ethers.js from CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.1/ethers.umd.min.js"></script>
+    
+    <script>
+        // Contract configuration - will be loaded from deployment
+        let contract = null;
+        let signer = null;
+        let provider = null;
+        
+        // Contract ABI and address (will be loaded from contract-info.json)
+        let contractAddress = "";
+        let contractABI = [];
+        
+        // DOM elements
+        const connectWalletBtn = document.getElementById('connect-wallet');
+        const accountInfo = document.getElementById('account-info');
+        const accountAddress = document.getElementById('account-address');
+        const networkInfo = document.getElementById('network-info');
+        const statusMessage = document.getElementById('status-message');
+        const votingSection = document.getElementById('voting-section');
+        const candidatesList = document.getElementById('candidates-list');
+        const runAuditBtn = document.getElementById('run-audit');
+        const auditResult = document.getElementById('audit-result');
+        
+        // Load contract information
+        async function loadContractInfo() {
+            try {
+                // Try different paths for contract info
+                let response;
+                try {
+                    response = await fetch('../contract-info.json');
+                } catch {
+                    response = await fetch('./contract-info.json');
+                }
+                
+                const contractInfo = await response.json();
+                contractAddress = contractInfo.address;
+                contractABI = JSON.parse(contractInfo.abi);
+                console.log('Contract info loaded:', contractAddress);
+            } catch (error) {
+                console.error('Error loading contract info:', error);
+                showStatus('Error loading contract information. Make sure the contract is deployed and contract-info.json exists.', 'error');
+            }
+        }
+        
+        // Initialize the app
+        async function init() {
+    await loadContractInfo();
+
+    // Check if MetaMask is installed
+    if (typeof window.ethereum !== 'undefined') {
+        console.log('MetaMask is installed!');
+
+        // Force switch to Hardhat network (Chain ID: 31337)
+        try {
+            await window.ethereum.request({
+                method: 'wallet_switchEthereumChain',
+                params: [{ chainId: '0x7A69' }], // 31337 in hex
+            });
+        } catch (error) {
+            // If Hardhat network is not added, add it
+            if (error.code === 4902) {
+                try {
+                    await window.ethereum.request({
+                        method: 'wallet_addEthereumChain',
+                        params: [{
+                            chainId: '0x7A69',
+                            chainName: 'Hardhat',
+                            rpcUrls: ['http://127.0.0.1:8545'],
+                            nativeCurrency: {
+                                name: 'Ethereum',
+                                symbol: 'ETH',
+                                decimals: 18,
+                            },
+                        }],
+                    });
+                } catch (addError) {
+                    console.error('Failed to add Hardhat network:', addError);
+                    showStatus('Please add Hardhat network manually in MetaMask.', 'error');
+                    return;
+                }
+            } else {
+                console.error('Failed to switch network:', error);
+                showStatus('Please switch MetaMask to Hardhat network (31337).', 'error');
+                return;
+            }
+        }
+
+        // Check if already connected
+        const accounts = await window.ethereum.request({ method: 'eth_accounts' });
+        if (accounts.length > 0) {
+            await connectWallet();
+        }
+    } else {
+        showStatus('MetaMask is not installed. Please install MetaMask to use this dApp.', 'error');
+    }
+}
+
+        
+        // Connect to MetaMask
+        async function connectWallet() {
+            try {
+                if (typeof window.ethereum === 'undefined') {
+                    throw new Error('MetaMask is not installed');
+                }
+                
+                // Request account access
+                const accounts = await window.ethereum.request({ 
+                    method: 'eth_requestAccounts' 
+                });
+                
+                // Create provider and signer
+                provider = new ethers.BrowserProvider(window.ethereum);
+                signer = await provider.getSigner();
+                
+                // Get network info
+                const network = await provider.getNetwork();
+                
+                // Create contract instance
+                contract = new ethers.Contract(contractAddress, contractABI, signer);
+                
+                // Update UI
+                const address = await signer.getAddress();
+                accountAddress.textContent = `${address.slice(0, 6)}...${address.slice(-4)}`;
+                networkInfo.textContent = `${network.name} (Chain ID: ${network.chainId})`;
+                
+                // Show connected state
+                document.getElementById('wallet-status').innerHTML = 
+                    '<p class="status success">✅ Wallet Connected</p>';
+                accountInfo.classList.remove('hidden');
+                votingSection.classList.remove('hidden');
+                
+                // Load candidates
+                await loadCandidates();
+                
+                showStatus('Wallet connected successfully!', 'success');
+                
+            } catch (error) {
+                console.error('Error connecting wallet:', error);
+                showStatus(`Error connecting wallet: ${error.message}`, 'error');
+            }
+        }
+        
+        // Load candidates from contract
+        async function loadCandidates() {
+            try {
+                const candidateCount = await contract.getCandidateCount();
+                candidatesList.innerHTML = '';
+                
+                for (let i = 0; i < candidateCount; i++) {
+                    const candidate = await contract.getCandidate(i);
+                    createCandidateCard(candidate.name, candidate.voteCount, i);
+                }
+                
+                // Check if user has already voted
+                const userAddress = await signer.getAddress();
+                const hasVoted = await contract.checkIfVoted(userAddress);
+                
+                if (hasVoted) {
+                    showStatus('You have already voted in this election.', 'info');
+                    // Disable all vote buttons
+                    document.querySelectorAll('.vote-btn').forEach(btn => {
+                        btn.disabled = true;
+                        btn.textContent = 'Already Voted';
+                    });
+                }
+                
+            } catch (error) {
+                console.error('Error loading candidates:', error);
+                showStatus(`Error loading candidates: ${error.message}`, 'error');
+            }
+        }
+        
+        // Create candidate card
+        function createCandidateCard(name, voteCount, index) {
+            const candidateCard = document.createElement('div');
+            candidateCard.className = 'candidate-card';
+            candidateCard.innerHTML = `
+                <div class="candidate-info">
+                    <div class="candidate-name">👤 ${name}</div>
+                    <div class="vote-count">Votes: <strong>${voteCount}</strong></div>
+                </div>
+                <button class="btn vote-btn" onclick="vote(${index})">
+                    Vote for ${name}
+                </button>
+            `;
+            candidatesList.appendChild(candidateCard);
+        }
+        
+        // Vote function
+        async function vote(candidateIndex) {
+            try {
+                showStatus('Submitting your vote...', 'info');
+                
+                // Send transaction
+                const tx = await contract.vote(candidateIndex);
+                
+                showStatus('Transaction submitted. Waiting for confirmation...', 'info');
+                
+                // Wait for transaction confirmation
+                await tx.wait();
+                
+                showStatus('Vote cast successfully!', 'success');
+                
+                // Reload candidates to show updated counts
+                await loadCandidates();
+                
+            } catch (error) {
+                console.error('Error voting:', error);
+                let errorMessage = 'Error casting vote';
+                
+                if (error.message.includes('You have already voted')) {
+                    errorMessage = 'You have already voted!';
+                } else if (error.message.includes('user rejected')) {
+                    errorMessage = 'Transaction was rejected by user';
+                }
+                
+                showStatus(errorMessage, 'error');
+            }
+        }
+        
+        // Run AI audit
+        async function runAIAudit() {
+            try {
+                auditResult.classList.add('hidden');
+                runAuditBtn.innerHTML = '<span class="loading"></span> Running AI Analysis...';
+                runAuditBtn.disabled = true;
+                
+                // Get voting data from contract
+                const [names, votes] = await contract.getResults();
+                const totalVotes = votes.reduce((sum, count) => sum + Number(count), 0);
+                
+                // Simulate voting pattern data (in a real app, you'd get transaction logs)
+                const votingData = [];
+                let currentTime = Date.now() - (totalVotes * 60000); // Simulate votes over time
+                
+                for (let i = 0; i < names.length; i++) {
+                    for (let j = 0; j < Number(votes[i]); j++) {
+                        votingData.push({
+                            candidate: names[i],
+                            timestamp: currentTime + (Math.random() * 10000), // Random time distribution
+                            voter: `0x${Math.random().toString(16).substr(2, 40)}` // Random address
+                        });
+                        currentTime += 60000 + (Math.random() * 120000); // 1-3 minutes between votes
+                    }
+                }
+                
+                // Send to AI backend
+                const response = await fetch('http://localhost:5000/analyze', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ votes: votingData })
+                });
+                
+                if (!response.ok) {
+                    throw new Error('AI backend is not running or returned an error');
+                }
+                
+                const auditReport = await response.json();
+                
+                // Display results
+                auditResult.innerHTML = `
+                    <h4>🤖 AI Audit Report</h4>
+                    <p><strong>Status:</strong> ${auditReport.status}</p>
+                    <p><strong>Anomalies Detected:</strong> ${auditReport.anomalies_detected}</p>
+                    <p><strong>Analysis:</strong> ${auditReport.analysis}</p>
+                    ${auditReport.recommendations ? `<p><strong>Recommendations:</strong> ${auditReport.recommendations}</p>` : ''}
+                `;
+                auditResult.classList.remove('hidden');
+                
+            } catch (error) {
+                console.error('Error running AI audit:', error);
+                auditResult.innerHTML = `
+                    <h4>❌ AI Audit Error</h4>
+                    <p>Could not connect to AI backend. Make sure the Flask server is running on localhost:5000</p>
+                    <p>Error: ${error.message}</p>
+                `;
+                auditResult.classList.remove('hidden');
+            } finally {
+                runAuditBtn.innerHTML = '🔍 Run AI Audit';
+                runAuditBtn.disabled = false;
+            }
+        }
+        
+        // Show status message
+        function showStatus(message, type) {
+            statusMessage.className = `status ${type}`;
+            statusMessage.textContent = message;
+            statusMessage.classList.remove('hidden');
+            
+            // Auto-hide after 5 seconds
+            setTimeout(() => {
+                statusMessage.classList.add('hidden');
+            }, 5000);
+        }
+        
+        // Event listeners
+        connectWalletBtn.addEventListener('click', connectWallet);
+        runAuditBtn.addEventListener('click', runAIAudit);
+        
+        // Listen for account changes
+        if (window.ethereum) {
+            window.ethereum.on('accountsChanged', (accounts) => {
+                if (accounts.length === 0) {
+                    location.reload();
+                } else {
+                    connectWallet();
+                }
+            });
+            
+            window.ethereum.on('chainChanged', () => {
+                location.reload();
+            });
+        }
+        
+        // Initialize app when page loads
+        window.addEventListener('load', init);
+        
+        // Make vote function global so it can be called from HTML
+        window.vote = vote;
+    </script>
+</body>
+</html>

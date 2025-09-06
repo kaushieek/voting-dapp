@@ -1,0 +1,33 @@
+{
+  "name": "ai-voting-dapp",
+  "version": "1.0.0",
+  "description": "AI-Powered Voting dApp with fraud detection",
+  "main": "index.js",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "node": "hardhat node",
+    "deploy": "hardhat run scripts/deploy.js --network localhost",
+    "deploy-local": "hardhat run scripts/deploy.js --network localhost",
+    "console": "hardhat console --network localhost"
+  },
+  "keywords": [
+    "blockchain",
+    "voting",
+    "ethereum",
+    "solidity",
+    "dapp",
+    "ai",
+    "fraud-detection"
+  ],
+  "author": "Your Name",
+  "license": "MIT",
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^4.0.0"
+,
+    "hardhat": "^2.17.1"
+  },
+  "dependencies": {
+    "ethers": "^6.7.1"
+  }
+}
